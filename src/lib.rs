@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-dependency-version-solver: dependency version solver component model.
 //!
 //! Real implementation: versions, events, validation, deterministic storage.
