@@ -1,20 +1,15 @@
-//! SigmaOS-dependency-version-solver — CLI over the persistent version store.
+//! SigmaOS-dependency-version-solver — Debian version/constraint CLI.
 //!
 //! Commands:
-//!   version add <id> <name> [kind] [detail]
-//!   version list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_DEPENDENCY_VERSION_SOLVER_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/dependency-version-solver.db`.
+//!   cmp <v1> <v2>          — compare two Debian versions (-1/0/1)
+//!   satisfies <ver> <expr> — check version against dep expression
+//!   parse <expr>           — show parsed dependency groups
+//!   resolve <pkg> <expr> <v1,v2,...> — pick best candidate
+//!   expr-satisfies <expr>  — interactive lookup not supported; use lib
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use dependency_version_solver::{DependencyVersionSolver, Event, Version};
+use dependency_version_solver::{parse_dep_expr, resolve_best, satisfies_expr, DebianVersion};
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("sigmaos-dependency-version-solver: {msg}");
@@ -23,53 +18,15 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-dependency-version-solver [--store PATH] <command>\n\
+        "usage: sigmaos-dependency-version-solver <command>\n\
          \n\
          commands:\n\
-         \x20 version add <id> <name> [kind] [detail]\n\
-         \x20 version list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 cmp <v1> <v2>\n\
+         \x20 satisfies <ver> <dep-expr>\n\
+         \x20 parse <dep-expr>\n\
+         \x20 resolve <dep-term> <v1,v2,...>"
     );
     std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_DEPENDENCY_VERSION_SOLVER_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/dependency-version-solver.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/dependency-version-solver.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("dependency-version-solver.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 fn main() -> ExitCode {
@@ -77,88 +34,112 @@ fn main() -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
+    let Some((cmd, rest)) = args.split_first() else {
+        usage();
     };
-    let mut store = match DependencyVersionSolver::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "version" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_version(Version {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+    match cmd.as_str() {
+        "cmp" => {
+            let (Some(a), Some(b)) = (rest.first(), rest.get(1)) else {
+                return fail("usage: cmp <v1> <v2>");
+            };
+            match (DebianVersion::parse(a), DebianVersion::parse(b)) {
+                (Ok(va), Ok(vb)) => {
+                    use std::cmp::Ordering::*;
+                    println!(
+                        "{}",
+                        match va.cmp(&vb) {
+                            Less => -1,
+                            Equal => 0,
+                            Greater => 1,
+                        }
+                    );
+                    ExitCode::SUCCESS
                 }
+                (Err(e), _) | (_, Err(e)) => fail(e),
             }
-            Some("list") => {
-                for it in store.versions() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
+        }
+        "satisfies" => {
+            let (Some(ver), Some(expr)) = (rest.first(), rest.get(1)) else {
+                return fail("usage: satisfies <ver> <dep-expr>");
+            };
+            // Single-package lookup: expr must reference `pkg` name from
+            // a `pkg=ver` style second arg is complex; instead treat expr
+            // terms against a synthetic lookup of the version itself when
+            // expr is a bare constraint like ">= 1.0".
+            match DebianVersion::parse(ver) {
+                Ok(v) => {
+                    // If expr parses as a constraint, evaluate directly.
+                    if let Ok(c) = dependency_version_solver::Constraint::parse(expr) {
+                        println!("{}", c.satisfied_by(&v));
+                        return ExitCode::SUCCESS;
+                    }
+                    // Otherwise build lookup: package name -> this version.
+                    // Extract first package name from expr.
+                    let name = expr
+                        .split(|c: char| c.is_whitespace() || c == '(' || c == '|' || c == ',')
+                        .next()
+                        .unwrap_or("")
+                        .to_string();
+                    let lookup = |n: &str| if n == name { Some(v.clone()) } else { None };
+                    match satisfies_expr(expr, &lookup) {
+                        Ok(ok) => {
+                            println!("{ok}");
+                            ExitCode::SUCCESS
+                        }
+                        Err(e) => fail(e),
+                    }
                 }
+                Err(e) => fail(e),
             }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        }
+        "parse" => {
+            let Some(expr) = rest.first() else {
+                return fail("usage: parse <dep-expr>");
+            };
+            match parse_dep_expr(expr) {
+                Ok(groups) => {
+                    for (i, alts) in groups.iter().enumerate() {
+                        let terms: Vec<String> = alts
+                            .iter()
+                            .map(|s| {
+                                let c = s
+                                    .constraint
+                                    .as_ref()
+                                    .map(|c| format!(" ({})", c.describe()))
+                                    .unwrap_or_default();
+                                let a =
+                                    s.arch.as_ref().map(|a| format!(":{a}")).unwrap_or_default();
+                                format!("{}{}{}", s.name, a, c)
+                            })
+                            .collect();
+                        println!("group {}: {}", i + 1, terms.join(" | "));
+                    }
+                    ExitCode::SUCCESS
                 }
+                Err(e) => fail(e),
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
+        }
+        "resolve" => {
+            let (Some(term), Some(list)) = (rest.first(), rest.get(1)) else {
+                return fail("usage: resolve <dep-term> <v1,v2,...>");
+            };
+            let spec = match dependency_version_solver::parse_dep_term(term) {
+                Ok(s) => s,
+                Err(e) => return fail(e),
+            };
+            let cands: Vec<String> = list.split(',').map(|s| s.trim().to_string()).collect();
+            match resolve_best(&spec, &cands) {
+                Ok(Some(v)) => {
+                    println!("{}", v.raw());
+                    ExitCode::SUCCESS
                 }
+                Ok(None) => {
+                    println!("no candidate satisfies {}", term);
+                    ExitCode::FAILURE
+                }
+                Err(e) => fail(e),
             }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("versions: {}", store.version_count());
-            println!("events: {}", store.event_count());
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
