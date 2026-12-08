@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-dependency-version-solver: Debian version comparison and
 //! dependency constraint resolution.

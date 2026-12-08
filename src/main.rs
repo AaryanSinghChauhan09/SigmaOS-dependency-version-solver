@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-dependency-version-solver — Debian version/constraint CLI.
 //!
 //! Commands:
