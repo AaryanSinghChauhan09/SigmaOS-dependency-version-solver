@@ -1,6 +1,6 @@
 ---
 name: sigmaos-dependency-version-solver-maintenance
-description: Maintain SigmaOS-dependency-version-solver (system): Dependency Version Solver
+description: "Maintain SigmaOS-dependency-version-solver (system): Dependency Version Solver"
 ---
 
 # SigmaOS-dependency-version-solver Maintenance & Parity Skill
