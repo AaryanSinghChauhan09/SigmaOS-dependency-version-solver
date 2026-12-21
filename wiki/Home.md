@@ -4,7 +4,7 @@ Dependency Version Solver
 
 ## Overview
 
-`SigmaOS-dependency-version-solver` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-dependency-version-solver` — Dependency Version Solver. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
