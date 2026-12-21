@@ -7,7 +7,7 @@ description = "Dependency Version Solver"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-dependency-version-solver"]
 depends_on = []
 
 [maturity]
