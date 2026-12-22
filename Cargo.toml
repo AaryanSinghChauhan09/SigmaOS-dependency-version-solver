@@ -3,7 +3,7 @@ name = "SigmaOS-dependency-version-solver"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS dependency-version-solver component - package_infra"
+description = "Dependency version solver — Debian version comparison and constraint solving"
 
 [lib]
 name = "dependency_version_solver"
