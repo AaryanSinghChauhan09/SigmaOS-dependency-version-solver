@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Dependency Version Solver
+- **Description:** Dependency version solver — Debian version comparison and constraint solving
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-dependency-version-solver` · Version `0.1.0` · Kind `package_infra` · Category `Package Infrastructure`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

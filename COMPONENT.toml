@@ -3,7 +3,7 @@ name = "SigmaOS-dependency-version-solver"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Dependency Version Solver"
+description = "Dependency version solver — Debian version comparison and constraint solving"
 upstream = []
 
 [contract]

@@ -1,10 +1,10 @@
 # SigmaOS-dependency-version-solver
 
-Dependency Version Solver
+Dependency version solver — Debian version comparison and constraint solving
 
 ## Overview
 
-`SigmaOS-dependency-version-solver` — Dependency Version Solver. It follows the fleet-wide
+`SigmaOS-dependency-version-solver` — Dependency version solver — Debian version comparison and constraint solving. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 

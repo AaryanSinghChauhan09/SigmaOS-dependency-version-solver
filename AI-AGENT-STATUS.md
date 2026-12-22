@@ -7,7 +7,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-dependency-version-solver
-- **Description:** Dependency Version Solver
+- **Description:** Dependency version solver — Debian version comparison and constraint solving
 - **Implementation:** Rust — 3 source file(s), ~580 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3

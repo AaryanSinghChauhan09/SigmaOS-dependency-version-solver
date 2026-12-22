@@ -1,6 +1,6 @@
 # SigmaOS-dependency-version-solver Component Wiki
 
-Dependency Version Solver
+Dependency version solver — Debian version comparison and constraint solving
 
 ## Component contract
 

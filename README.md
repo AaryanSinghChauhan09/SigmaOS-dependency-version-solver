@@ -1,6 +1,6 @@
 # SigmaOS-dependency-version-solver
 
-- **Description:** Dependency Version Solver
+- **Description:** Dependency version solver — Debian version comparison and constraint solving
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~570 non-empty LOC
 - **Tests:** `tests/` present
