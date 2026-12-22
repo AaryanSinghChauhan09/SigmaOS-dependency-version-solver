@@ -4,7 +4,7 @@ Dependency Version Solver
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-dependency-version-solver`
 - **Maturity:** Implemented
 - **Language:** rust
 
