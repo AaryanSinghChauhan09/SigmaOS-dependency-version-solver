@@ -4,6 +4,7 @@ tier = 2
 stability = "beta"
 language = "rust"
 description = "Dependency version solver — Debian version comparison and constraint solving"
+license = "GPL-3.0-or-later"
 upstream = []
 
 [contract]
