@@ -20,7 +20,7 @@ Use this skill whenever modifying `SigmaOS-dependency-version-solver` code, test
 | **Language** | rust |
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 2 |
-| **Provides** | "component" |
+| **Provides** | "sigmaos-dependency-version-solver" |
 | **Depends on** | None declared |
 
 ## 2. Current Status
